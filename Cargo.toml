@@ -1,0 +1,28 @@
+[package]
+name = "aft"
+version = "0.4.8"
+edition = "2021"
+description = "Deploy to hosted aft.page — login, deploy, plugins"
+license = "MIT"
+repository = "https://github.com/aft-page/cli"
+homepage = "https://aft.page"
+
+[lib]
+name = "aft"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aft"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = "3"
+getrandom = "0.4"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1
