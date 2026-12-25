@@ -438,6 +438,25 @@ fn resolve_and_deploy_targets() {
     assert_eq!(abs_plain.deploy_root, plain);
     assert_eq!(abs_plain.project_root, plain);
 
+    // Sibling folders under one package.json keep their own site; build output
+    // still belongs to the package above it.
+    let mono = tmp.join("mono");
+    write(&mono.join("package.json"), "{\"name\":\"mono\"}");
+    for page in ["one", "two", "dist", "dist/client"] {
+        write(&mono.join(page).join("index.html"), "<h1>hi</h1>\n");
+    }
+    for own in ["one", "two"] {
+        let dir = mono.join(own);
+        assert_eq!(resolve_deploy_target(&mono, Some(own)).project_root, dir);
+        assert_eq!(resolve_deploy_target(&dir, None).project_root, dir);
+    }
+    for built in ["dist", "dist/client"] {
+        assert_eq!(
+            resolve_deploy_target(&mono.join(built), None).project_root,
+            mono
+        );
+    }
+
     // Next.js source is deployable as-is.
     let next_dir = tmp.join("next-app");
     write(
