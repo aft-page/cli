@@ -62,6 +62,25 @@ pub fn find_project_root(dir: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Whose aft.json and .aft/state.json a folder with its own page uses: its own,
+/// unless it is build output (`dist/`, `dist/client/`) of the package above it.
+/// Climbing further made sibling folders share one saved site, so deploying the
+/// second replaced the first.
+pub fn project_root_for(dir: &Path) -> PathBuf {
+    for built in dir.ancestors() {
+        let is_output = built
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| OUTPUT_DIRS.contains(&n));
+        if let Some(parent) = built.parent() {
+            if is_output && parent.join("package.json").exists() {
+                return parent.to_path_buf();
+            }
+        }
+    }
+    dir.to_path_buf()
+}
+
 #[derive(Default, Clone)]
 pub struct Target {
     pub deploy_root: PathBuf,
@@ -140,7 +159,7 @@ pub fn resolve_deploy_target(cwd: &Path, explicit_dir: Option<&str>) -> Target {
                 };
             }
             if has_index_html(&base) {
-                let project_root = find_project_root(&base).unwrap_or_else(|| base.clone());
+                let project_root = project_root_for(&base);
                 return Target {
                     deploy_root: base,
                     project_root,
@@ -211,7 +230,7 @@ pub fn resolve_deploy_target(cwd: &Path, explicit_dir: Option<&str>) -> Target {
     }
 
     if has_index_html(cwd) {
-        let project_root = find_project_root(cwd).unwrap_or_else(|| cwd.to_path_buf());
+        let project_root = project_root_for(cwd);
         return Target {
             deploy_root: cwd.to_path_buf(),
             project_root,

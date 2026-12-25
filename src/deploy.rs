@@ -5,7 +5,9 @@ use crate::err::{CliError, R};
 use crate::init::ensure_aft_json;
 use crate::preflight::{advise_deploy, collect_snapshot, Advice, Snapshot};
 use crate::prompt::{confirm, is_interactive};
-use crate::resolve::{attach_project_manifest, read_slug_hint, should_skip, Target};
+use crate::resolve::{
+    attach_project_manifest, find_project_root, read_slug_hint, should_skip, Target,
+};
 use crate::state::{load_state, read_aft_json_slug, save_state};
 use crate::ui::{is_verbose, note, ok, open_browser, run_cmd, run_step, say, strip_verbose_flags};
 use crate::util::{ago, urlencode};
@@ -706,6 +708,19 @@ pub fn cmd_deploy(args: &[String]) -> R<()> {
     };
 
     let state = load_state(&project_root);
+    // Earlier versions saved a subfolder's site in the package above it.
+    if state.is_none() && slug_flag.is_none() {
+        let above = project_root.parent().and_then(find_project_root);
+        if let Some((dir, old)) = above.and_then(|d| load_state(&d).map(|s| (d, s))) {
+            note(&format!(
+                "{} belongs to {}. This folder gets its own site; to update {} from here instead, copy {} into this folder.",
+                old.slug,
+                dir.display(),
+                old.slug,
+                dir.join(".aft").display()
+            ));
+        }
+    }
     let site_slug = slug_flag
         .clone()
         .or_else(|| state.as_ref().map(|s| s.slug.clone()));
